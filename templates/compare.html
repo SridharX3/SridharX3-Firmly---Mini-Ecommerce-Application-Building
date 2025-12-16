@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Comparison</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Highlighting for best values */
+        .best-price {
+            background-color: #e8f5e9 !important;
+            border: 2px solid #4caf50 !important;
+            position: relative;
+        }
+        
+        .best-price::after {
+            content: '✓ Best Value';
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #4caf50;
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+        
+        .best-rating {
+            background-color: #fff3e0 !important;
+            border: 2px solid #ff9800 !important;
+            position: relative;
+        }
+        
+        .best-rating::after {
+            content: '★ Top Rated';
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            background: #ff9800;
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+        
+        .highlight-cell {
+            animation: pulse 1.5s ease-in-out;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        
+        /* Improved table styling */
+        .comparison-table table {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+        
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #e0e0e0;
+        }
+        
+        .comparison-table tr:hover {
+            background-color: #f9f9f9;
+        }
+        
+        /* Value score indicators */
+        .value-score {
+            display: inline-block;
+            background: #f1f1f1;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            margin-left: 5px;
+            color: #666;
+        }
+        
+        .value-score.high {
+            background: #4caf50;
+            color: white;
+        }
+        
+        .value-score.medium {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .value-score.low {
+            background: #f44336;
+            color: white;
+        }
+        
+        /* Feature comparison */
+        .feature-present {
+            color: #4caf50;
+            font-weight: bold;
+        }
+        
+        .feature-missing {
+            color: #f44336;
+            font-weight: bold;
+        }
+        
+        /* Product specs grid */
+        .specs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 5px;
+            margin-top: 5px;
+        }
+        
+        .spec-item {
+            background: #f5f5f5;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo">Walgreens Ecommerce</a>
+            <div class="nav-links">
+                <a href="/">Home</a>
+                <a href="/compare" class="active">
+                    Compare 
+                    <span id="compare-count" class="badge">{{ products|length }}</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="compare-header">
+            <h1><i class="fas fa-balance-scale"></i> Product Comparison</h1>
+            <p>Compare up to 3 products side by side</p>
+            
+            {% if products %}
+            <div class="comparison-controls">
+                <button id="clear-all-btn" class="btn danger-btn">
+                    <i class="fas fa-trash"></i> Clear All
+                </button>
+            </div>
+            {% endif %}
+        </div>
+
+        {% if not products %}
+        <div class="empty-state">
+            <div class="empty-icon">
+                <i class="fas fa-balance-scale"></i>
+            </div>
+            <h2>No Products to Compare</h2>
+            <p>Add products to compare from the product details page</p>
+            <a href="/" class="btn">
+                <i class="fas fa-search"></i> Browse Products
+            </a>
+        </div>
+        {% else %}
+        <div class="compare-container">
+
+            <div class="comparison-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="attribute-header">Features</th>
+                            {% for product in products %}
+                            <th class="product-header">
+                                <div class="product-header-content">
+                                    {% if product.image_url %}
+                                    <img src="{{ product.image_url }}" alt="{{ product.name }}" 
+                                         class="compare-product-image" 
+                                         onerror="handleCompareImageError(this)">
+                                    {% else %}
+                                    <div class="compare-no-image">
+                                        <i class="fas fa-image"></i>
+                                    </div>
+                                    {% endif %}
+                                    <h3>{{ product.name }}</h3>
+                                    <button class="remove-btn" data-product-id="{{ product.id }}">
+                                        <i class="fas fa-times"></i> Remove
+                                    </button>
+                                </div>
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- PRICE COMPARISON -->
+                        <tr class="price-row">
+                            <td class="attribute-name">
+                                <i class="fas fa-tag"></i> Price
+                                <br><small class="attribute-help">Lower is better</small>
+                            </td>
+                            {% for product in products %}
+                            {% set price_value = product.regular_price|replace('$', '')|replace(',', '')|float if product.regular_price and '$' in product.regular_price else (product.price|replace('$', '')|replace(',', '')|float if product.price and '$' in product.price else 0) %}
+                            <td class="attribute-value price-value" 
+                                id="price-cell-{{ loop.index }}" 
+                                data-price="{{ price_value }}">
+                                {% if product.regular_price %}
+                                    <span class="main-price">{{ product.regular_price }}</span>
+                                    {% if product.unit_price and product.unit_price_size %}
+                                    <div class="unit-price">({{ product.unit_price }}/{{ product.unit_price_size }})</div>
+                                    {% endif %}
+                                {% elif product.price %}
+                                    <span class="main-price">{{ product.price }}</span>
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- VALUE SCORE (Calculated based on price and rating) -->
+                        <tr class="value-score-row">
+                            <td class="attribute-name">
+                                <i class="fas fa-chart-bar"></i> Value Score
+                                <br><small class="attribute-help">Rating ÷ Price</small>
+                            </td>
+                            {% for product in products %}
+                            {% set rating_num = product.rating|float if product.rating else 0 %}
+                            {% set price_num = product.regular_price|replace('$', '')|replace(',', '')|float if product.regular_price and '$' in product.regular_price else (product.price|replace('$', '')|replace(',', '')|float if product.price and '$' in product.price else 1) %}
+                            {% set value_score = (rating_num / price_num * 100)|round(2) if price_num > 0 else 0 %}
+                            <td class="attribute-value" id="value-cell-{{ loop.index }}">
+                                {% if value_score > 0 %}
+                                    <span class="value-score 
+                                        {% if value_score >= 10 %}high
+                                        {% elif value_score >= 5 %}medium
+                                        {% else %}low
+                                        {% endif %}">
+                                        {{ value_score }}
+                                    </span>
+                                    <small>points per $</small>
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- RATING COMPARISON -->
+                        <tr class="rating-row">
+                            <td class="attribute-name">
+                                <i class="fas fa-star"></i> Rating
+                                <br><small class="attribute-help">Higher is better</small>
+                            </td>
+                            {% for product in products %}
+                            {% set rating_num = product.rating|float if product.rating else 0 %}
+                            <td class="attribute-value" id="rating-cell-{{ loop.index }}" data-rating="{{ rating_num }}">
+                                {% if product.rating %}
+                                    <div class="rating-display">
+                                        <div class="stars">
+                                            {% for i in range(5) %}
+                                            <i class="fas fa-star {% if i < rating_num|round(method='floor')|int %}filled{% else %}empty{% endif %}"></i>
+                                            {% endfor %}
+                                        </div>
+                                        <span class="rating-value">{{ product.rating }}/5</span>
+                                        {% if product.review_count %}
+                                        <div class="review-count">({{ product.review_count }} reviews)</div>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- BRAND -->
+                        <tr>
+                            <td class="attribute-name"><i class="fas fa-tag"></i> Brand</td>
+                            {% for product in products %}
+                            <td class="attribute-value">
+                                {% if product.brand %}
+                                    <strong>{{ product.brand }}</strong>
+                                    {% if product.walgreens_brand %}
+                                    <span class="walgreens-brand-badge">Walgreens Brand</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- CATEGORY -->
+                        <tr>
+                            <td class="attribute-name"><i class="fas fa-folder"></i> Category</td>
+                            {% for product in products %}
+                            <td class="attribute-value">
+                                {% if product.category %}
+                                    <div class="category-info">
+                                        <strong>{{ product.category }}</strong>
+                                        {% if product.sub_category %}
+                                        <div class="sub-category">{{ product.sub_category }}</div>
+                                        {% endif %}
+                                        {% if product.product_type %}
+                                        <div class="product-type"><small>Type: {{ product.product_type }}</small></div>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- SIZE/COUNT -->
+                        <tr>
+                            <td class="attribute-name"><i class="fas fa-weight"></i> Size/Count</td>
+                            {% for product in products %}
+                            <td class="attribute-value">
+                                {% if product.size_count %}
+                                    <strong>{{ product.size_count }}</strong>
+                                {% elif product.size %}
+                                    {{ product.size }}
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- AVAILABILITY -->
+                        <tr>
+                            <td class="attribute-name"><i class="fas fa-check-circle"></i> Availability</td>
+                            {% for product in products %}
+                            <td class="attribute-value">
+                                {% if product.ship_available %}
+                                    <span class="feature-present">✓ Available for Shipping</span>
+                                {% elif product.availability == 'instock' or product.availability == 'True' %}
+                                    <span class="feature-present">✓ In Stock</span>
+                                {% elif product.availability == 'outofstock' or product.availability == 'False' %}
+                                    <span class="feature-missing">✗ Out of Stock</span>
+                                {% elif product.availability %}
+                                    <span class="{{ 'feature-present' if product.availability == 'instock' else 'feature-missing' }}">
+                                        {{ product.availability|title }}
+                                    </span>
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        
+                        <!-- DESCRIPTION -->
+                        <tr>
+                            <td class="attribute-name"><i class="fas fa-align-left"></i> Description</td>
+                            {% for product in products %}
+                            <td class="attribute-value">
+                                {% if product.description %}
+                                    <div class="description-content">
+                                        {{ product.description|truncate(150) }}
+                                        {% if product.description|length > 150 %}
+                                        <a href="/product/{{ product.id }}" class="read-more">Read more...</a>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="na">N/A</span>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        
+                        <!-- ACTION ROW -->
+                        <tr class="action-row">
+                            <td class="attribute-name"><i class="fas fa-cogs"></i> Actions</td>
+                            {% for product in products %}
+                            <td class="attribute-value">
+                                <a href="/product/{{ product.id }}" class="btn small-btn">
+                                    <i class="fas fa-eye"></i> View Details
+                                </a>
+
+                            </td>
+                            {% endfor %}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            
+        </div>
+        {% endif %}
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script>
+        // Function to highlight best prices and ratings
+        function highlightBestValues() {
+            // Reset all highlights
+            document.querySelectorAll('.best-price, .best-rating').forEach(cell => {
+                cell.classList.remove('best-price', 'best-rating', 'highlight-cell');
+            });
+            
+            // Find best price (lowest)
+            let bestPrice = Infinity;
+            let bestPriceCell = null;
+            
+            document.querySelectorAll('.price-value[data-price]').forEach(cell => {
+                const price = parseFloat(cell.getAttribute('data-price'));
+                if (price > 0 && price < bestPrice) {
+                    bestPrice = price;
+                    bestPriceCell = cell;
+                }
+            });
+            
+            // Find best rating (highest)
+            let bestRating = 0;
+            let bestRatingCell = null;
+            
+            document.querySelectorAll('.attribute-value[data-rating]').forEach(cell => {
+                const rating = parseFloat(cell.getAttribute('data-rating'));
+                if (rating > bestRating) {
+                    bestRating = rating;
+                    bestRatingCell = cell;
+                }
+            });
+            
+            // Apply highlights with animation
+            if (bestPriceCell) {
+                bestPriceCell.classList.add('best-price', 'highlight-cell');
+            }
+            
+            if (bestRatingCell) {
+                bestRatingCell.classList.add('best-rating', 'highlight-cell');
+            }
+            
+            // Also highlight value score cells
+            highlightValueScores();
+            
+            showNotification('Best values highlighted!', 'success');
+        }
+        
+        // Function to calculate and highlight value scores
+        function highlightValueScores() {
+            const valueCells = document.querySelectorAll('.value-score');
+            let bestValueScore = 0;
+            let bestValueCell = null;
+            
+            valueCells.forEach(cell => {
+                const score = parseFloat(cell.textContent);
+                if (score > bestValueScore) {
+                    bestValueScore = score;
+                    bestValueCell = cell;
+                }
+            });
+            
+            if (bestValueCell) {
+                bestValueCell.parentElement.classList.add('highlight-cell');
+            }
+        }
+        
+        // Auto-highlight on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            highlightBestValues();
+            
+            // Setup event listeners
+            setupEventListeners();
+        });
+        
+        // Remove product from comparison
+        function setupEventListeners() {
+            document.querySelectorAll('.remove-btn').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    const productId = this.getAttribute('data-product-id');
+                    
+                    fetch('/remove_from_compare', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ product_id: productId })
+                    })
+                    .then(function(response) {
+                        return response.json();
+                    })
+                    .then(function(data) {
+                        if (data.success) {
+                            location.reload();
+                        } else {
+                            showNotification(data.message, 'error');
+                        }
+                    })
+                    .catch(function(error) {
+                        showNotification('Error removing product', 'error');
+                        console.error('Error:', error);
+                    });
+                });
+            });
+            
+            // Clear all products
+            const clearAllBtn = document.getElementById('clear-all-btn');
+            if (clearAllBtn) {
+                clearAllBtn.addEventListener('click', function() {
+                    if (confirm('Are you sure you want to clear all products from comparison?')) {
+                        fetch('/clear_compare')
+                            .then(function(response) {
+                                return response.json();
+                            })
+                            .then(function(data) {
+                                if (data.success) {
+                                    location.reload();
+                                }
+                            });
+                    }
+                });
+            }
+            
+            // Highlight best values button
+            const highlightBtn = document.getElementById('highlight-best-btn');
+            if (highlightBtn) {
+                highlightBtn.addEventListener('click', highlightBestValues);
+            }
+        }
+        
+        // Simulated add to cart function
+        function addToCart(productId) {
+            showNotification('Product added to cart!', 'success');
+        }
+        
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = 'notification ' + type;
+            notification.style.display = 'block';
+            
+            setTimeout(function() {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Handle image errors in comparison table
+        function handleCompareImageError(imgElement) {
+            imgElement.style.display = 'none';
+            const parent = imgElement.parentElement;
+            const placeholder = document.createElement('div');
+            placeholder.className = 'compare-no-image';
+            placeholder.innerHTML = '<i class="fas fa-image"></i>';
+            parent.appendChild(placeholder);
+        }
+        
+        // // Update compare count
+        // document.getElementById('compare-count').textContent = {{ products|length }};
+    </script>
+</body>
+</html>

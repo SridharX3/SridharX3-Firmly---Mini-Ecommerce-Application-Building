@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ product.name }} - Product Details</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="/" class="logo">Walgreens Ecommerce</a>
+            <div class="nav-links">
+                <a href="/">Home</a>
+                <a href="/compare">
+                    Compare 
+                    <span id="compare-count" class="badge">0</span>
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container">
+        <a href="/" class="back-link">
+            <i class="fas fa-arrow-left"></i> Back to Home
+        </a>
+
+        <div class="product-detail">
+            <div class="product-image-section">
+                {% if product.image_url %}
+                <img src="{{ product.image_url }}" alt="{{ product.name }}" class="product-main-image">
+                {% else %}
+                <div class="no-image">
+                    <i class="fas fa-image"></i>
+                    <p>No image available</p>
+                </div>
+                {% endif %}
+                
+                <!-- Additional Images -->
+                {% if product.film_strip_urls and product.film_strip_urls|length > 1 %}
+                <div class="product-thumbnails">
+                    <h4>More Images:</h4>
+                    <div class="thumbnail-grid">
+                        {% for thumb in product.film_strip_urls[:4] %}
+                        <div class="thumbnail">
+                            {% if thumb.stripUrl1 %}
+                            <img src="https:{{ thumb.stripUrl1 }}" alt="Product thumbnail {{ loop.index }}">
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="product-actions">
+                    <button id="add-to-compare-btn" 
+                            class="btn compare-btn"
+                            data-product-id="{{ product.id }}">
+                        <i class="fas fa-balance-scale"></i> Add to Compare
+                    </button>
+                    <a href="{{ product.canonical_url }}" target="_blank" class="btn external-btn">
+                        <i class="fas fa-external-link-alt"></i> View on Walgreens
+                    </a>
+                </div>
+            </div>
+
+            <div class="product-info-section">
+                <h1 class="product-title">{{ product.name }}</h1>
+                {% if product.display_name and product.display_name != product.name %}
+                <h2 class="product-subtitle">{{ product.display_name }}</h2>
+                {% endif %}
+                
+                <div class="product-meta">
+                    <span class="brand"><strong>Brand:</strong> {{ product.brand }}</span>
+                    <span class="category"><strong>Category:</strong> {{ product.category }}</span>
+                    {% if product.sub_category %}
+                    <span class="sub-category"><strong>Sub-category:</strong> {{ product.sub_category }}</span>
+                    {% endif %}
+                </div>
+
+                <!-- Pricing Information -->
+                <div class="product-pricing">
+                    <h3><i class="fas fa-tag"></i> Pricing Information</h3>
+                    <div class="pricing-grid">
+                        <div class="price-item">
+                            <span class="price-label">Regular Price:</span>
+                            <span class="price-value main-price">{{ product.regular_price }}</span>
+                        </div>
+                        {% if product.employee_price %}
+                        <div class="price-item">
+                            <span class="price-label">Employee Price:</span>
+                            <span class="price-value employee-price">{{ product.employee_price }}</span>
+                        </div>
+                        {% endif %}
+                        {% if product.unit_price %}
+                        <div class="price-item">
+                            <span class="price-label">Unit Price:</span>
+                            <span class="price-value">{{ product.unit_price }} per {{ product.unit_price_size }}</span>
+                        </div>
+                        {% endif %}
+                        {% if product.size_count %}
+                        <div class="price-item">
+                            <span class="price-label">Size/Count:</span>
+                            <span class="price-value">{{ product.size_count }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Offers & Promotions -->
+                {% if product.offers and product.offers|length > 0 %}
+                <div class="product-offers">
+                    <h3><i class="fas fa-gift"></i> Special Offers</h3>
+                    <div class="offers-list">
+                        {% for offer in product.offers %}
+                        <div class="offer-item">
+                            <strong>{{ offer.title }}</strong>
+                            {% if offer.desc and offer.desc != 'NA' %}
+                            <p>{{ offer.desc }}</p>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Product Specifications -->
+                <div class="product-specs">
+                    <h3><i class="fas fa-info-circle"></i> Product Specifications</h3>
+                    <div class="specs-grid">
+                        <div class="spec-item">
+                            <span class="spec-label">Product ID:</span>
+                            <span class="spec-value">{{ product.id }}</span>
+                        </div>
+                        {% if product.upc %}
+                        <div class="spec-item">
+                            <span class="spec-label">UPC:</span>
+                            <span class="spec-value">{{ product.upc }}</span>
+                        </div>
+                        {% endif %}
+                        {% if product.gtin %}
+                        <div class="spec-item">
+                            <span class="spec-label">GTIN:</span>
+                            <span class="spec-value">{{ product.gtin }}</span>
+                        </div>
+                        {% endif %}
+                        <div class="spec-item">
+                            <span class="spec-label">Availability:</span>
+                            <span class="spec-value {{ 'in-stock' if product.ship_available else 'out-of-stock' }}">
+                                {{ 'Available for Shipping' if product.ship_available else 'Out of Stock Online' }}
+                            </span>
+                        </div>
+                        {% if product.pickup_available %}
+                        <div class="spec-item">
+                            <span class="spec-label">Pickup:</span>
+                            <span class="spec-value in-stock">Available for Pickup</span>
+                        </div>
+                        {% endif %}
+                        {% if product.walgreens_brand %}
+                        <div class="spec-item">
+                            <span class="spec-label">Brand Type:</span>
+                            <span class="spec-value walgreens-brand">Walgreens Brand</span>
+                        </div>
+                        {% endif %}
+                        {% if product.guarantee_text %}
+                        <div class="spec-item">
+                            <span class="spec-label">Guarantee:</span>
+                            <span class="spec-value">{{ product.guarantee_text }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Reviews -->
+                {% if product.rating %}
+                <div class="product-reviews">
+                    <h3><i class="fas fa-star"></i> Customer Reviews</h3>
+                    <div class="review-summary">
+                        <div class="rating-display">
+                            <span class="rating-value">{{ product.rating }}/5</span>
+                            <div class="stars">
+                                {% for i in range(5) %}
+                                <i class="fas fa-star {{ 'filled' if i < product.rating|float|round(0, 'floor')|int else 'empty' }}"></i>
+                                {% endfor %}
+                            </div>
+                            {% if product.review_count %}
+                            <span class="review-count">({{ product.review_count }} reviews)</span>
+                            {% endif %}
+                        </div>
+                        {% if product.review_message %}
+                        <p class="review-message">{{ product.review_message }}</p>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Quick View Description -->
+                {% if product.quick_view %}
+                <div class="product-quick-view">
+                    <h3><i class="fas fa-bolt"></i> Quick View</h3>
+                    <div class="quick-view-content">
+                        {{ product.quick_view|safe }}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Full Description -->
+                {% if product.description %}
+                <div class="product-description">
+                    <h3><i class="fas fa-align-left"></i> Description</h3>
+                    <div class="description-content">
+                        {{ product.description|safe }}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div id="notification" class="notification"></div>
+
+    <script>
+        // Add to compare functionality
+        document.getElementById('add-to-compare-btn').addEventListener('click', function() {
+            const productId = this.getAttribute('data-product-id');
+            const button = this;
+            
+            fetch('/add_to_compare', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ product_id: productId })
+            })
+            .then(function(response) {
+                return response.json();
+            })
+            .then(function(data) {
+                showNotification(data.message, data.success ? 'success' : 'error');
+                
+                if (data.success) {
+                    button.innerHTML = '<i class="fas fa-check"></i> Added to Compare';
+                    button.classList.add('added');
+                    button.disabled = true;
+                    updateCompareCount();
+                }
+            })
+            .catch(function(error) {
+                showNotification('Error adding to compare', 'error');
+                console.error('Error:', error);
+            });
+        });
+        
+        // Update compare count
+        async function updateCompareCount() {
+            try {
+                const response = await fetch('/api/compare');
+                const data = await response.json();
+                
+                if (data.success) {
+                    document.getElementById('compare-count').textContent = data.count;
+                }
+            } catch (error) {
+                console.error('Error updating compare count:', error);
+            }
+        }
+        
+        function showNotification(message, type) {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = 'notification ' + type;
+            notification.style.display = 'block';
+            
+            setTimeout(function() {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Initialize compare count
+        document.addEventListener('DOMContentLoaded', updateCompareCount);
+        
+        // Image thumbnail click handler
+        document.querySelectorAll('.thumbnail img').forEach(function(img) {
+            img.addEventListener('click', function() {
+                const mainImage = document.querySelector('.product-main-image');
+                mainImage.src = this.src.replace('/100.jpg', '/900.jpg');
+            });
+        });
+    </script>
+</body>
+</html>
